@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="Docker 컨테이너 로그를 브라우저에서 실시간으로 확인합니다."
+    >
+    <title>Docker Log Viewer</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+          <div>
+            <p class="eyebrow">CONTAINER CONSOLE</p>
+            <h1>Docker Log Viewer</h1>
+          </div>
+        </div>
+        <div class="header-statuses">
+          <div class="system-monitor loading" id="systemMonitor" title="시스템 상태를 불러오는 중입니다.">
+            <div class="run-cat" aria-hidden="true">
+              <span>🐈</span>
+              <i></i>
+            </div>
+            <span class="system-metric">
+              <small>RAM</small>
+              <b id="systemMemory">--</b>
+            </span>
+            <span class="system-metric">
+              <small>GPU</small>
+              <b id="systemGpu">--</b>
+            </span>
+            <span class="system-metric">
+              <small>TEMP</small>
+              <b id="systemTemperature">--</b>
+            </span>
+            <span class="system-metric">
+              <small>CPU</small>
+              <b id="systemCpu">--</b>
+            </span>
+            <span class="system-metric">
+              <small>SWAP</small>
+              <b id="systemSwap">--</b>
+            </span>
+            <span class="system-metric">
+              <small>DISK</small>
+              <b id="systemStorage">--</b>
+            </span>
+          </div>
+          <div class="server-state" id="serverState">
+            <span class="state-dot"></span>
+            <span>서버 확인 중</span>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section class="control-panel" aria-labelledby="sourceTitle">
+          <div class="section-heading">
+            <div>
+              <p class="step-label">01 / SOURCE</p>
+              <h2 id="sourceTitle">컨테이너 선택</h2>
+            </div>
+            <button class="ghost-button" id="refreshButton" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 6v5h-5M4 18v-5h5"></path>
+                <path d="M18.2 9A7 7 0 0 0 6.3 6.4L4 8m16 8-2.3 1.6A7 7 0 0 1 5.8 15"></path>
+              </svg>
+              목록 새로고침
+            </button>
+          </div>
+
+          <div class="source-grid">
+            <label class="field">
+              <span>실행 중인 컨테이너</span>
+              <div class="select-wrap">
+                <select id="containerSelect">
+                  <option value="">컨테이너를 불러오는 중...</option>
+                </select>
+              </div>
+            </label>
+
+            <div class="or-divider"><span>또는</span></div>
+
+            <label class="field">
+              <span>컨테이너 ID 또는 이름</span>
+              <input
+                id="containerInput"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="예: 8f71114a62f2"
+                maxlength="255"
+              >
+            </label>
+
+            <label class="field tail-field">
+              <span>최근 로그</span>
+              <select id="tailSelect">
+                <option value="50">50줄</option>
+                <option value="200" selected>200줄</option>
+                <option value="500">500줄</option>
+                <option value="1000">1,000줄</option>
+                <option value="2000">2,000줄</option>
+              </select>
+            </label>
+
+            <button class="primary-button" id="connectButton" type="button">
+              <span class="play-icon" aria-hidden="true"></span>
+              로그 보기
+            </button>
+          </div>
+
+          <p class="form-message" id="formMessage" role="alert"></p>
+        </section>
+
+        <section class="console-panel" aria-labelledby="consoleTitle">
+          <div class="console-toolbar">
+            <div class="console-title">
+              <div class="window-dots" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </div>
+              <div>
+                <p class="step-label">02 / LIVE OUTPUT</p>
+                <h2 id="consoleTitle">로그 스트림</h2>
+              </div>
+              <span class="connection-badge idle" id="connectionBadge">대기 중</span>
+            </div>
+
+            <div class="toolbar-actions">
+              <button class="icon-button pause-button" id="pauseButton" type="button">
+                <svg class="pause-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 5v14M15 5v14"></path>
+                </svg>
+                <span>표시 일시정지</span>
+              </button>
+              <label class="toggle">
+                <input id="autoScroll" type="checkbox" checked>
+                <span class="toggle-track"><span></span></span>
+                자동 스크롤
+              </label>
+            </div>
+          </div>
+
+          <div class="log-tools">
+            <label class="search-field" for="filterInput">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="6"></circle>
+                <path d="m16 16 4 4"></path>
+              </svg>
+              <input
+                id="filterInput"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="로그 검색…  /"
+              >
+              <span id="searchCount"></span>
+            </label>
+
+            <div class="level-filters" id="levelFilters" aria-label="로그 레벨 필터">
+              <button class="level-chip active" type="button" data-level="all">전체</button>
+              <button class="level-chip error" type="button" data-level="error">오류</button>
+              <button class="level-chip warn" type="button" data-level="warn">경고</button>
+              <button class="level-chip info" type="button" data-level="info">정보</button>
+              <button class="level-chip debug" type="button" data-level="debug">디버그</button>
+            </div>
+
+            <div class="log-actions">
+              <label class="compact-toggle">
+                <input id="wrapLines" type="checkbox" checked>
+                <span>줄바꿈</span>
+              </label>
+              <button class="tool-button" id="copyButton" type="button" title="현재 보이는 로그 복사">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="8" y="8" width="11" height="11" rx="2"></rect>
+                  <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>
+                </svg>
+                복사
+              </button>
+              <button class="tool-button" id="downloadButton" type="button" title="전체 로그 다운로드">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v12m0 0 5-5m-5 5-5-5M5 20h14"></path>
+                </svg>
+                저장
+              </button>
+              <button class="tool-button danger" id="clearButton" type="button" title="로그 지우기">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path>
+                </svg>
+                지우기
+              </button>
+            </div>
+          </div>
+
+          <div
+            class="log-output"
+            id="logOutput"
+            role="log"
+            aria-live="polite"
+            aria-label="컨테이너 로그"
+            tabindex="0"
+          >
+            <div class="empty-state" id="emptyState">
+              <div class="prompt-mark">&gt;_</div>
+              <h3>로그 스트림을 기다리고 있습니다</h3>
+              <p>컨테이너를 선택하거나 ID를 입력한 뒤 ‘로그 보기’를 누르세요.</p>
+            </div>
+          </div>
+
+          <footer class="console-footer">
+            <div class="footer-source">
+              <span class="footer-dot"></span>
+              <span id="activeContainer">연결된 컨테이너 없음</span>
+            </div>
+            <span class="action-feedback" id="actionFeedback" role="status"></span>
+            <span id="lineCount">표시 0 · 전체 0</span>
+          </footer>
+        </section>
+
+        <section class="ai-panel" aria-labelledby="aiTitle">
+          <div class="ai-header">
+            <div class="ai-title">
+              <div class="ai-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3Z"></path>
+                  <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"></path>
+                </svg>
+              </div>
+              <div>
+                <p class="step-label">03 / AI ANALYSIS</p>
+                <h2 id="aiTitle">AI 로그 해석</h2>
+              </div>
+            </div>
+            <div class="ai-header-actions">
+              <span class="ai-status checking" id="aiStatus">
+                <span></span>
+                로컬 모델 확인 중
+              </span>
+              <button class="settings-button" id="settingsButton" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"></path>
+                </svg>
+                LLM 설정
+              </button>
+            </div>
+          </div>
+
+          <div class="analysis-command-bar">
+            <div class="analysis-command-input">
+              <label for="analysisPrompt">
+                수동 분석 추가 요청
+                <small>자동 분석에는 적용되지 않음</small>
+              </label>
+              <textarea
+                id="analysisPrompt"
+                rows="2"
+                maxlength="500"
+                placeholder="모든 프로필에 이번 분석에서만 확인할 내용을 덧붙이세요"
+              ></textarea>
+              <div class="prompt-presets" aria-label="분석 요청 예시">
+                <button type="button" data-prompt="에러의 근본 원인과 서비스 영향, 지금 해야 할 조치를 알려줘">원인과 조치</button>
+                <button type="button" data-prompt="응답 지연, 메모리, GPU 사용과 관련된 성능 병목을 찾아줘">성능 병목</button>
+                <button type="button" data-prompt="반복되는 패턴과 평소와 다른 이상 징후를 찾아줘">이상 징후</button>
+              </div>
+            </div>
+
+            <div class="analysis-command-actions">
+              <div class="analysis-scope-summary">
+                <strong id="analysisScopeContainer">연결된 컨테이너 없음</strong>
+                <span>최근 로그 최대 200줄</span>
+              </div>
+              <div class="analysis-command-toggles">
+                <label class="toggle">
+                  <input id="autoAnalyze" type="checkbox">
+                  <span class="toggle-track"><span></span></span>
+                  이상 신호 자동 분석
+                </label>
+                <label class="toggle">
+                  <input id="autoViewLatestAnalysis" type="checkbox">
+                  <span class="toggle-track"><span></span></span>
+                  새 분석 완료 시 상세 자동 전환
+                </label>
+              </div>
+              <div class="analysis-primary-actions">
+                <button class="tool-button" id="layoutEditButton" type="button">
+                  배치 편집
+                </button>
+                <button class="analyze-button" id="analyzeButton" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3Z"></path>
+                  </svg>
+                  전체 프로필 분석
+                </button>
+              </div>
+            </div>
+            <p class="ai-message" id="aiMessage" role="alert"></p>
+          </div>
+
+          <div class="analysis-board">
+            <div class="analysis-board-toolbar">
+              <div>
+                <strong>프로필 작업 보드</strong>
+                <span id="workspaceSummary">분석 프로필을 불러오는 중입니다.</span>
+              </div>
+              <div class="analysis-layout-actions" id="analysisLayoutActions" hidden>
+                <span id="unplacedProfileCount"></span>
+                <div class="add-area-control">
+                  <button class="tool-button" id="addAnalysisWidget" type="button">
+                    ＋ 영역 추가
+                  </button>
+                  <div class="add-area-menu" id="addAreaMenu" role="menu" hidden></div>
+                </div>
+                <button class="tool-button" id="resetLayoutButton" type="button">
+                  기본 배치
+                </button>
+              </div>
+            </div>
+            <section class="profile-workspace" id="profileWorkspace" aria-label="프로필 분석 작업 보드">
+              <p class="profile-workspace-empty">분석 프로필을 불러오는 중입니다.</p>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+      <div class="settings-shell">
+        <header class="settings-header">
+          <div>
+            <p class="step-label">LOCAL AI CONFIGURATION</p>
+            <h2 id="settingsTitle">LLM 연결 및 분석 프로필</h2>
+          </div>
+          <button class="dialog-close" id="settingsCloseButton" type="button" aria-label="설정 닫기">×</button>
+        </header>
+
+        <section class="settings-lock" id="settingsLock">
+          <div class="lock-mark" aria-hidden="true">⌁</div>
+          <h3>설정 잠금 해제</h3>
+          <p>로그 열람은 계속 가능하며 LLM 설정 변경에만 비밀번호가 필요합니다.</p>
+          <form id="settingsLoginForm">
+            <input
+              id="settingsPassword"
+              type="password"
+              autocomplete="current-password"
+              placeholder="설정 비밀번호"
+              required
+            >
+            <button class="primary-button" type="submit">잠금 해제</button>
+          </form>
+          <p class="settings-message" id="settingsLoginMessage" role="alert"></p>
+        </section>
+
+        <div class="settings-content" id="settingsContent" hidden>
+          <section class="settings-section">
+            <div class="settings-section-header">
+              <div>
+                <h3>LLM 연결</h3>
+                <p>OpenAI 호환 <code>/v1</code> 엔드포인트를 등록합니다.</p>
+              </div>
+              <button class="ghost-button" id="addConnectionButton" type="button">+ 연결 추가</button>
+            </div>
+            <div class="settings-card-list" id="connectionSettings"></div>
+          </section>
+
+          <section class="settings-section">
+            <div class="settings-section-header">
+              <div>
+                <h3>분석 프로필</h3>
+                <p>분석 관점마다 사용할 연결과 모델을 지정합니다.</p>
+              </div>
+              <button class="ghost-button" id="addProfileButton" type="button">+ 프로필 추가</button>
+            </div>
+            <label class="settings-default-field">
+              <span>기본 프로필</span>
+              <select id="defaultProfileSelect"></select>
+            </label>
+            <div class="settings-card-list" id="profileSettings"></div>
+          </section>
+
+          <footer class="settings-footer">
+            <p class="settings-message" id="settingsMessage" role="status"></p>
+            <button class="tool-button" id="settingsLogoutButton" type="button">잠금</button>
+            <button class="primary-button" id="saveSettingsButton" type="button">설정 저장</button>
+          </footer>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="analysis-drawer" id="analysisDrawer" aria-labelledby="analysisDrawerTitle">
+      <div class="analysis-drawer-shell">
+        <header class="analysis-drawer-header">
+          <div>
+            <p class="step-label">AI ANALYSIS DETAIL</p>
+            <h2 id="analysisDrawerTitle">분석 상세</h2>
+            <p id="analysisDrawerMeta"></p>
+          </div>
+          <button class="dialog-close" id="analysisDrawerClose" type="button" aria-label="분석 상세 닫기">×</button>
+        </header>
+        <div class="analysis-drawer-history">
+          <label for="analysisDrawerHistory">분석 기록</label>
+          <select id="analysisDrawerHistory"></select>
+          <button id="clearAreaHistoryButton" type="button">현재 프로필 기록 삭제</button>
+        </div>
+        <div class="analysis-drawer-content" id="analysisDrawerContent" aria-live="polite">
+          <div class="analysis-empty">
+            <div class="analysis-orbit" aria-hidden="true"><span></span></div>
+            <div>
+              <h3>분석 기록이 없습니다</h3>
+              <p>프로필 카드에서 분석을 실행하세요.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <aside class="analysis-progress-popup" id="analysisProgressPopup" role="status" aria-live="polite" hidden>
+      <div class="analysis-orbit" aria-hidden="true"><span></span></div>
+      <div>
+        <strong id="analysisProgressTitle">자동 로그 분석 중</strong>
+        <p id="analysisProgressMessage">선택한 분석 결과는 그대로 유지됩니다.</p>
+      </div>
+    </aside>
+
+    <script src="/auto-signals.js" defer></script>
+    <script src="/analysis-workspace.js" defer></script>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+[Unit]
+Description=Docker Log Viewer
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+User=docker-log-viewer
+Group=docker-log-viewer
+WorkingDirectory=/opt/docker-log-viewer
+Environment=NODE_ENV=production
+EnvironmentFile=/etc/docker-log-viewer.env
+ExecStart=/usr/bin/node /opt/docker-log-viewer/server.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/docker-log-viewer/.data
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

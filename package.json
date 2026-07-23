@@ -1,0 +1,13 @@
+{
+  "name": "docker-log-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "실행 중인 Docker 컨테이너의 로그를 실시간으로 확인하는 웹 도구",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
